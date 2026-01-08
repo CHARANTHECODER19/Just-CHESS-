@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Modern Chess</title>
+
+<style>
+:root{--l:#f0d9b5;--d:#b58863}
+body{margin:0;background:#0f172a;color:white;font-family:system-ui;text-align:center}
+h1{margin:10px}
+#themes{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+button{padding:8px 14px;border:none;border-radius:20px;background:#334155;color:white;cursor:pointer}
+#board{
+  width:92vmin;max-width:520px;aspect-ratio:1;
+  margin:10px auto;display:grid;grid-template-columns:repeat(8,1fr);
+  border-radius:14px;overflow:hidden;
+  box-shadow:0 15px 40px rgba(0,0,0,.6)
+}
+.square{
+  display:flex;align-items:center;justify-content:center;
+  font-size:clamp(36px,8vmin,56px);user-select:none
+}
+.light{background:var(--l)}
+.dark{background:var(--d)}
+.sel{box-shadow:inset 0 0 0 5px #22c55e}
+#status{margin:10px;font-size:17px}
+</style>
+</head>
+
+<body>
+<h1>♟️ Modern Chess</h1>
+
+<div id="themes">
+<button onclick="set('#f0d9b5','#b58863')">🌳 Wood</button>
+<button onclick="set('#eeeed2','#769656')">🟢 Green</button>
+<button onclick="set('#dee3e6','#8ca2ad')">🔵 Blue</button>
+<button onclick="set('#2e2e2e','#1a1a1a')">🌑 Dark</button>
+</div>
+
+<div id="board"></div>
+<div id="status">White's Turn</div>
+
+<script>
+const board=document.getElementById("board");
+const statusText=document.getElementById("status");
+
+let turn="w", selected=null, gameOver=false;
+
+const P={
+r:"♜",n:"♞",b:"♝",q:"♛",k:"♚",p:"♟",
+R:"♖",N:"♘",B:"♗",Q:"♕",K:"♔",P:"♙"
+};
+
+let S=[
+"r","n","b","q","k","b","n","r",
+"p","p","p","p","p","p","p","p",
+"","","","","","","","",
+"","","","","","","","",
+"","","","","","","","",
+"","","","","","","","",
+"P","P","P","P","P","P","P","P",
+"R","N","B","Q","K","B","N","R"
+];
+
+const isW=p=>p&&p===p.toUpperCase();
+const isB=p=>p&&p===p.toLowerCase();
+
+function draw(){
+board.innerHTML="";
+S.forEach((p,i)=>{
+const d=document.createElement("div");
+d.className="square "+(((i+Math.floor(i/8))%2)?"dark":"light");
+if(i===selected)d.classList.add("sel");
+d.textContent=P[p]||"";
+d.onclick=()=>move(i);
+board.appendChild(d);
+});
+}
+
+function move(i){
+if(gameOver)return;
+const p=S[i];
+if(selected===null){
+if(p && ((turn==="w"&&isW(p))||(turn==="b"&&isB(p))))selected=i;
+}else{
+const tmp=[...S];
+tmp[i]=tmp[selected]; tmp[selected]="";
+if(!inCheck(tmp,turn)){
+S=tmp;
+turn=turn==="w"?"b":"w";
+checkStatus();
+}
+selected=null;
+}
+draw();
+}
+
+function checkStatus(){
+if(inCheck(S,turn)){
+if(noMoves(turn)){
+statusText.textContent=(turn==="w"?"White":"Black")+" is CHECKMATED";
+gameOver=true;
+}else{
+statusText.textContent=(turn==="w"?"White":"Black")+" is in CHECK";
+}
+}else{
+statusText.textContent=(turn==="w"?"White":"Black")+"'s Turn";
+}
+}
+
+function inCheck(st,t){
+const k=st.indexOf(t==="w"?"K":"k");
+return attacks(st,t==="w"?"b":"w").includes(k);
+}
+
+function noMoves(t){
+for(let i=0;i<64;i++){
+if(S[i]&&((t==="w"&&isW(S[i]))||(t==="b"&&isB(S[i])))){
+for(let m of moves(i)){
+let c=[...S]; c[m]=c[i]; c[i]="";
+if(!inCheck(c,t))return false;
+}}}
+return true;
+}
+
+function attacks(st,t){
+let a=[];
+st.forEach((p,i)=>{
+if(!p)return;
+if((t==="w"&&isW(p))||(t==="b"&&isB(p))){
+moves(i,true).forEach(x=>a.push(x));
+}});
+return a;
+}
+
+function moves(i,atk=false){
+const p=S[i],r=~~(i/8),c=i%8,res=[];
+const add=(x,y)=>{
+if(x<0||x>7||y<0||y>7)return;
+const k=x*8+y;
+if(!S[k]||atk||isW(p)!==isW(S[k]))res.push(k);
+};
+if(!p)return res;
+
+if("Pp".includes(p)){
+const d=isW(p)?-1:1;
+if(!atk && !S[(r+d)*8+c])add(r+d,c);
+[[d,-1],[d,1]].forEach(o=>{
+const x=r+o[0],y=c+o[1];
+if(x>=0&&x<8&&y>=0&&y<8){
+const k=x*8+y;
+if(atk||S[k]&&isW(p)!==isW(S[k]))res.push(k);
+}});
+}
+
+const D={
+n:[[2,1],[2,-1],[-2,1],[-2,-1],[1,2],[1,-2],[-1,2],[-1,-2]],
+b:[[1,1],[1,-1],[-1,1],[-1,-1]],
+r:[[1,0],[-1,0],[0,1],[0,-1]],
+q:[[1,1],[1,-1],[-1,1],[-1,-1],[1,0],[-1,0],[0,1],[0,-1]],
+k:[[1,1],[1,-1],[-1,1],[-1,-1],[1,0],[-1,0],[0,1],[0,-1]]
+};
+if(D[p.toLowerCase()]){
+D[p.toLowerCase()].forEach(d=>{
+let x=r+d[0],y=c+d[1];
+while(x>=0&&x<8&&y>=0&&y<8){
+const k=x*8+y;
+if(!S[k])res.push(k);
+else{ if(isW(p)!==isW(S[k]))res.push(k); break; }
+if("nk".includes(p.toLowerCase()))break;
+x+=d[0]; y+=d[1];
+}});
+}
+return res;
+}
+
+function set(l,d){
+document.documentElement.style.setProperty("--l",l);
+document.documentElement.style.setProperty("--d",d);
+}
+
+draw();
+</script>
+</body>
+</html>
